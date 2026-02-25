@@ -1,56 +1,83 @@
 import requests 
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo  # Biblioteca que conhece fusos horários reais do mundo
+
+# Função para formatar datas da API do GitHub para o padrão brasileiro
+def formatar_data(data_str): 
+    # data_str é o parâmetro que receberá o valor de evento["created_at"] quando chamarmos a função
+    # Parâmetro: uma variável temporária que existe apenas dentro da função e representa o valor que será enviado
+
+    # Converte a string da API (ex: "2026-02-18T19:33:22Z") para um objeto datetime
+    data_utc = datetime.strptime(data_str, "%Y-%m-%dT%H:%M:%SZ")
+
+    # Adiciona a informação de fuso horário UTC
+    # replace() cria uma nova cópia do objeto datetime com a alteração do fuso
+    data_utc = data_utc.replace(tzinfo=timezone.utc)
+
+    # Converte o horário de UTC para o fuso de São Paulo (BRT)
+    data_brt = data_utc.astimezone(ZoneInfo("America/Sao_Paulo"))
+
+    # Transforma o datetime em string formatada no padrão brasileiro
+    # %d = dia, %m = mês, %Y = ano, %H = hora, %M = minuto, %S = segundo
+    # return envia essa string de volta para quem chamou a função
+    return data_brt.strftime("%d/%m/%Y - %H:%M:%S BRT")
+
 print("aplicativo de consulta de ultimas atividades de usuario no github")
 username = input(str("Digite o nome do usuário que você quer fazer a pesquisa: "))
 
-r = requests.get(f'https://api.github.com/users/{username}/events') #f diz pro python que tem variavel dentro
+# Faz a requisição para a API do GitHub
+r = requests.get(f'https://api.github.com/users/{username}/events')  # f-string insere a variável username na URL
 
-text = r.text  #mostrar o arquivo bruto em json
-traduzido = r.json() #mostrar arquivo traduzido de json para o python
-status = r.status_code #mostrar se a requisição deu certo ou nao
+text = r.text  # Guarda o JSON bruto como string
+traduzido = r.json()  # Converte o JSON em lista/dicionário Python
+status = r.status_code  # Código HTTP da resposta (200 = ok, 404 = não encontrado...)
 
-if status == 404: #se requisição não deu certo, mostra essa mensagem, se deu certo, vai pro else e mostra os textos
+# Verifica se a requisição falhou
+if status == 404: 
     print("Não foi possível completar requisição")
 else:
-    eventos = r.json() #variavel "eventos" ta guardando uma lista de eventos que vamos manipular, que é a tradução do json para python
-    contagem = {} #"{}" cria um dicionario vazio e vamos contar quantas vezes cada frase se repete
-   
+    eventos = r.json()  # Lista de eventos do usuário
+    contagem = {}  # Dicionário vazio para contagem de eventos (opcional)
+
+    # Dicionário para traduzir ações da API do inglês para português
     traducoes = {
         "published": "Publicada",
         "created": "Criada",
         "edited": "Editada",
         "deleted": "Deletada",
         "started": "Iniciada"
-    } #traduções aqui, pois a api pegará palavras em inglês direto do site do perfil do usuário que desejarmos. Com esse dicionário criado acima, a palavra já vem traduzida em pt-br
+    }
 
-    for evento in eventos: #for → cria um loop, ou seja, vai repetir algo para cada item da lista.
-    #evento → variável temporária que guarda cada item da lista eventos.
-    #in eventos → diz de onde tirar os itens, no caso da lista eventos.
-    #: → tudo que vier abaixo e indentado faz parte do
-        tipo = evento["type"] #guardando o valor das chaves "tipo" dentro da variável "tipo"
-        repo = evento["repo"]["name"] #mesma coisa que em cima, mas se vermos no site de events de um perfil, vemos que a chave "repo" tem como valor outra chave chamada "name" dentro dela, que também tem outro valor. Com essa estrutura, acessamos o valor da chave dentro da chave e guardamos na var "repo"
-        data = evento["created_at"]
+    # Loop que percorre todos os eventos
+    for evento in eventos:
+        tipo = evento["type"]  # Tipo de evento (PushEvent, WatchEvent, etc.)
+        repo = evento["repo"]["name"]  # Nome do repositório relacionado ao evento
+        data = formatar_data(evento["created_at"])  # Formata a data usando a função
 
-        if tipo == "PushEvent": #se o tipo for "PushEvent", ele executa o código abaixo
-            ref = evento["payload"]["ref"] #tamo guardando na variável "ref", o que tem dentro da chave "ref", que é um valor da chave "payload", que é um item dentro de "eventos"
-            #dentro da chave "ref", temos o valor "refs/heads/main"
-            branch = ref.split("/")[-1] #aqui então ele tá pegando o que tem dentro de ref, dividindo onde tem uma barra e transformando cada um em um item. Aí o [-1], tá pegando o ultimo item da lista, que é "main" e atribuindo a variavel "branch".
-            #peguei como referencia o seguinte link: https://api.github.com/users/kamranahmedse/events
-            print(f"[{data}] -> Fez push na branch '{branch}' em {repo}") #pega a data e mostra a branch e o repositório que fez esse push. O f avisa o python para colocar a variavel no meio da string
+        # -------------------
+        # Verifica o tipo de evento e imprime informações específicas
+        # -------------------
+        if tipo == "PushEvent":  # Usuário fez push em uma branch
+            ref = evento["payload"]["ref"]  # Caminho completo da branch
+            branch = ref.split("/")[-1]  # Pega só o nome da branch
+            print(f"[{data}] -> Fez push na branch '{branch}' em {repo}")
 
-        elif tipo == "WatchEvent":
-           action = evento["payload"]["action"] #mesmo princípio do ref acima. Guarda na variável "action", o que tem dentro da chave "action", que é um valor da chave "payload", que é um item dentro de "eventos"
+        elif tipo == "WatchEvent":  # Usuário deu estrela em um repositório
+            action = evento["payload"]["action"]
+            if action == "started":
+                print(f"[{data}] -> Deu estrela em {repo}")
 
-           if action == "started":
-             print(f"[{data}] -> Deu estrela em {repo}") #se o valor da chave "actio " for "started", significa que o usuário deu estrela, e vai printar isso: quando foi dada e o repositório na tela
-
-        elif tipo == "ReleaseEvent":
-            action_original = evento["payload"]["action"] #estamos guardando dentro da variavel "action_original", o que tem dentro da chave "action", chave essa que é um valor dentro da chave "payload", dentro do item "evento". Esse é o que vem direto da api, e o que traduziremos criaremos a variavel abaixo "action"
-            action = traducoes.get(action_original, action_original).capitalize() #capitalize() transforma a primeira letra em maiúscula. Estamos falando que vamos pegar com o get dentro do nosso dicionario "traducoes" que fizemos
-            #nesse (action_original, action_original), o primeiro action_original vai ter seu valor traduzido em chave, então se seu valor é "published", isso vai ser traduzido em chave para procurar em nosso dicionario "traducoes" e retornar o valor da chave "published". Então estamos pegando o valor da variavel e transformando em chave.
-            #no segundo action_original, quer dizer que se não existir alguma chave com aquele nome do valor, ele devolve o valor original da variavel, o valor da variavel antes de ser traduzido para chave e ser procurado no dicionario
-            #Exemplo: valor "published". Isso vai virar chave e o get vai ver se tem chave com esse nome lá no dict "traducoes". Se tiver, ele retorna o valor da chave. Se não tiver, ele retorna o valor "published", valor esse da variavel "action_original"
-            tag = evento["payload"]["release"]["tag_name"]
+        elif tipo == "ReleaseEvent":  # Usuário fez um release
+            action_original = evento["payload"]["action"]  # Ação original da API (em inglês)
+            action = traducoes.get(action_original, action_original).capitalize()  
+            # traduz a ação usando o dicionário; se não existir, mantém o valor original
+            tag = evento["payload"]["release"]["tag_name"]  # Nome da tag do release
             print(f"[{data}] -> Release {tag} foi {action} em {repo}")
 
+        elif tipo == "DeleteEvent":  # Usuário deletou algo
+            ref = evento["payload"]["ref"]  # Nome da branch ou tag deletada
+            ref_type = evento["payload"]["ref_type"]  # Tipo (branch ou tag)
+            print(f"[{data}] -> Deletou {ref_type} '{ref}' em {repo}")
 
-       
+        else:  # Qualquer outro evento
+            print(f"[{data}] -> {tipo} em {repo}")
