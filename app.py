@@ -13,6 +13,15 @@ if status == 404: #se requisição não deu certo, mostra essa mensagem, se deu 
 else:
     eventos = r.json() #variavel "eventos" ta guardando uma lista de eventos que vamos manipular, que é a tradução do json para python
     contagem = {} #"{}" cria um dicionario vazio e vamos contar quantas vezes cada frase se repete
+   
+    traducoes = {
+        "published": "Publicada",
+        "created": "Criada",
+        "edited": "Editada",
+        "deleted": "Deletada",
+        "started": "Iniciada"
+    } #traduções aqui, pois a api pegará palavras em inglês direto do site do perfil do usuário que desejarmos. Com esse dicionário criado acima, a palavra já vem traduzida em pt-br
+
     for evento in eventos: #for → cria um loop, ou seja, vai repetir algo para cada item da lista.
     #evento → variável temporária que guarda cada item da lista eventos.
     #in eventos → diz de onde tirar os itens, no caso da lista eventos.
@@ -28,4 +37,20 @@ else:
             #peguei como referencia o seguinte link: https://api.github.com/users/kamranahmedse/events
             print(f"[{data}] -> Fez push na branch '{branch}' em {repo}") #pega a data e mostra a branch e o repositório que fez esse push. O f avisa o python para colocar a variavel no meio da string
 
-        
+        elif tipo == "WatchEvent":
+           action = evento["payload"]["action"] #mesmo princípio do ref acima. Guarda na variável "action", o que tem dentro da chave "action", que é um valor da chave "payload", que é um item dentro de "eventos"
+
+           if action == "started":
+             print(f"[{data}] -> Deu estrela em {repo}") #se o valor da chave "actio " for "started", significa que o usuário deu estrela, e vai printar isso: quando foi dada e o repositório na tela
+
+        elif tipo == "ReleaseEvent":
+            action_original = evento["payload"]["action"] #estamos guardando dentro da variavel "action_original", o que tem dentro da chave "action", chave essa que é um valor dentro da chave "payload", dentro do item "evento". Esse é o que vem direto da api, e o que traduziremos criaremos a variavel abaixo "action"
+            action = traducoes.get(action_original, action_original).capitalize() #capitalize() transforma a primeira letra em maiúscula. Estamos falando que vamos pegar com o get dentro do nosso dicionario "traducoes" que fizemos
+            #nesse (action_original, action_original), o primeiro action_original vai ter seu valor traduzido em chave, então se seu valor é "published", isso vai ser traduzido em chave para procurar em nosso dicionario "traducoes" e retornar o valor da chave "published". Então estamos pegando o valor da variavel e transformando em chave.
+            #no segundo action_original, quer dizer que se não existir alguma chave com aquele nome do valor, ele devolve o valor original da variavel, o valor da variavel antes de ser traduzido para chave e ser procurado no dicionario
+            #Exemplo: valor "published". Isso vai virar chave e o get vai ver se tem chave com esse nome lá no dict "traducoes". Se tiver, ele retorna o valor da chave. Se não tiver, ele retorna o valor "published", valor esse da variavel "action_original"
+            tag = evento["payload"]["release"]["tag_name"]
+            print(f"[{data}] -> Release {tag} foi {action} em {repo}")
+
+
+       
