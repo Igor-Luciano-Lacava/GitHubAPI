@@ -40,7 +40,7 @@ else:
     for evento in eventos: #for → cria um loop, ou seja, vai repetir algo para cada item da lista.
     #evento → variável temporária que guarda cada item da lista eventos.
     #in eventos → diz de onde tirar os itens, no caso da lista eventos.
-    #: → tudo que vier abaixo e indentado faz parte do
+    #: → tudo que vier abaixo e indentado faz parte do for
         tipo = evento["type"] #guardando o valor das chaves "tipo" dentro da variável "tipo"
         repo = evento["repo"]["name"] #mesma coisa que em cima, mas se vermos no site de events de um perfil, vemos que a chave "repo" tem como valor outra chave chamada "name" dentro dela, que também tem outro valor. Com essa estrutura, acessamos o valor da chave dentro da chave e guardamos na var "repo"
         data = formatar_data(evento["created_at"])
